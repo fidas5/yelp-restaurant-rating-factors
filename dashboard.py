@@ -11,11 +11,16 @@ from sklearn.ensemble import RandomForestRegressor
 from sklearn.metrics import mean_squared_error, mean_absolute_error, r2_score
 from sklearn.model_selection import train_test_split
 
-# -------------------------------------------------------------------
-# 1. Chargement des données préparées
-# -------------------------------------------------------------------
-
+# -------------------------------
+# 1. Configuration et chargement
+# -------------------------------
 DATA_PATH = Path("notebooks/data/processed/restaurant_model_data.csv")
+
+st.set_page_config(page_title="Yelp Restaurant Ratings - Dashboard", layout="wide")
+st.title("Yelp Restaurant Ratings - Dashboard")
+st.markdown(
+    "Ce dashboard permet de visualiser les résultats de notre modèle Random Forest sur les restaurants."
+)
 
 @st.cache_data
 def load_data():
@@ -23,18 +28,12 @@ def load_data():
     return df
 
 df = load_data()
+st.subheader("Aperçu des données")
+st.dataframe(df.head(50))  # limitation pour performance
 
-st.set_page_config(page_title="Yelp Restaurant Ratings - Dashboard", layout="wide")
-st.title("Yelp Restaurant Ratings - Dashboard")
-
-st.markdown("Dataset final utilisé pour la modélisation (une ligne = un restaurant).")
-
-st.dataframe(df.head())
-
-# -------------------------------------------------------------------
-# 2. Définition des features et entraînement modèle RF
-# -------------------------------------------------------------------
-
+# -------------------------------
+# 2. Features et modèle RandomForest
+# -------------------------------
 num_cols = [
     "review_count", "avg_review_stars", "total_reviews",
     "std_review_stars", "avg_helpful_votes", "total_helpful_votes",
@@ -77,10 +76,9 @@ def train_rf():
 
 rf, X_train, X_test, y_train, y_test, y_pred_rf, rmse_rf, mae_rf, r2_rf = train_rf()
 
-# -------------------------------------------------------------------
-# 3. Vue Data & Statistiques globales
-# -------------------------------------------------------------------
-
+# -------------------------------
+# 3. Vue globale
+# -------------------------------
 st.header("Vue globale du dataset")
 
 col1, col2, col3, col4 = st.columns(4)
@@ -92,7 +90,7 @@ col4.metric("Max checkins", f"{df['checkin_count'].max():,}")
 st.subheader("Distribution de la note `stars`")
 fig, ax = plt.subplots(figsize=(5, 3))
 sns.histplot(df["stars"], kde=True, bins=10, ax=ax)
-ax.set_title("Distribution de la note `stars`")
+ax.set_title("Distribution des notes (`stars`)")
 st.pyplot(fig)
 
 st.subheader("Distribution de `total_reviews` (log)")
@@ -101,11 +99,10 @@ sns.histplot(np.log1p(df["total_reviews"]), kde=True, bins=20, ax=ax)
 ax.set_title("Distribution de log(1 + total_reviews)")
 st.pyplot(fig)
 
-# -------------------------------------------------------------------
-# 4. Performance du modèle RandomForest
-# -------------------------------------------------------------------
-
-st.header("Performance du modèle RandomForest")
+# -------------------------------
+# 4. Performance du modèle
+# -------------------------------
+st.header("Performance du modèle Random Forest")
 
 col1, col2, col3 = st.columns(3)
 col1.metric("RMSE (test)", f"{rmse_rf:.3f}")
@@ -113,12 +110,13 @@ col2.metric("MAE (test)", f"{mae_rf:.3f}")
 col3.metric("R² (test)", f"{r2_rf:.3f}")
 
 st.subheader("Résidus du modèle RF")
-
 residuals = y_test - y_pred_rf
 
 fig, ax = plt.subplots(figsize=(5, 3))
 sns.histplot(residuals, kde=True, ax=ax)
+ax.axvline(residuals.mean(), color="red", linestyle="--", label=f"Moyenne = {residuals.mean():.3f}")
 ax.set_title("Distribution des résidus (y_test - y_pred)")
+ax.legend()
 st.pyplot(fig)
 
 fig, ax = plt.subplots(figsize=(5, 3))
@@ -126,29 +124,28 @@ ax.scatter(y_pred_rf, residuals, alpha=0.3)
 ax.axhline(0, color="red", linestyle="--")
 ax.set_xlabel("Prédictions RF")
 ax.set_ylabel("Résidus")
-ax.set_title("Résidus vs prédictions (RF)")
+ax.set_title("Résidus vs Prédictions (RF)")
 st.pyplot(fig)
 
-# -------------------------------------------------------------------
+# -------------------------------
 # 5. Importance des features
-# -------------------------------------------------------------------
-
-st.header("Importance des features (RandomForest)")
+# -------------------------------
+st.header("Importance des features (Random Forest)")
 
 importances_rf = pd.Series(rf.feature_importances_, index=feature_cols).sort_values(ascending=False)
 
-st.dataframe(importances_rf.reset_index().rename(columns={"index": "feature", 0: "importance"}))
+st.subheader("Top 10 features")
+st.dataframe(importances_rf.head(10).reset_index().rename(columns={"index": "Feature", 0: "Importance"}))
 
 fig, ax = plt.subplots(figsize=(6, 4))
 importances_rf.head(10).plot(kind="barh", ax=ax)
 ax.invert_yaxis()
-ax.set_title("Top 10 features - RandomForest")
+ax.set_title("Top 10 features - Random Forest")
 st.pyplot(fig)
 
-# -------------------------------------------------------------------
-# 6. Comparaison segments : populaires vs peu populaires
-# -------------------------------------------------------------------
-
+# -------------------------------
+# 6. Comparaison segments populaires vs peu populaires
+# -------------------------------
 st.header("Analyse par popularité (total_reviews)")
 
 threshold = df["total_reviews"].median()
@@ -165,3 +162,7 @@ sns.kdeplot(low_pop["stars"], label="Peu populaires", ax=ax)
 ax.set_title("Densité de `stars` par popularité")
 ax.legend()
 st.pyplot(fig)
+
+st.markdown(
+    "Même si la différence moyenne est significative, l'impact moyen sur la prédiction reste faible, les prédictions restent proches de 3,5 étoiles."
+)
