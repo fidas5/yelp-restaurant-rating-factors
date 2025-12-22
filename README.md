@@ -4,7 +4,7 @@ Uncover What Truly Drives Restaurant Ratings
 </br>
 Built with the tools and technologies:
 
-[JupyterNotebook](#) | [Python](#)
+[Jupyter Notebook](#) | [Python](#)
 
 ## Table of Contents
 
